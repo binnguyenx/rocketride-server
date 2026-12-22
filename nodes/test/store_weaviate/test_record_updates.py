@@ -10,58 +10,31 @@ from __future__ import annotations
 import importlib.util
 import sys
 import time
-import types
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
-_STUB_MODULE_NAMES = ('numpy',)
-
-
-def _install_stubs() -> None:
-    """Install lightweight stubs so weaviate.py can be imported in isolation."""
-    mod_numpy = types.ModuleType('numpy')
-    sys.modules['numpy'] = mod_numpy
-
-
-@contextmanager
-def _scoped_stubs() -> Iterator[None]:
-    """Temporarily install stubs, restoring original modules on exit."""
-    original_modules = {module_name: sys.modules.get(module_name) for module_name in _STUB_MODULE_NAMES}
-    _install_stubs()
-    try:
-        yield
-    finally:
-        for module_name, module in original_modules.items():
-            if module is None:
-                sys.modules.pop(module_name, None)
-            else:
-                sys.modules[module_name] = module
-
 
 def _load_store_class() -> type:
-    """Load Weaviate Store class from source with temporary stubs."""
-    with _scoped_stubs():
-        root = Path(__file__).resolve().parents[3]
-        mocks_path = root / 'nodes' / 'test' / 'mocks'
-        weaviate_file = root / 'nodes' / 'src' / 'nodes' / 'store_weaviate' / 'weaviate.py'
-        inserted = False
-        if str(mocks_path) not in sys.path:
-            sys.path.insert(0, str(mocks_path))
-            inserted = True
+    """Load the Weaviate Store class from source against the mock weaviate package."""
+    root = Path(__file__).resolve().parents[3]
+    mocks_path = root / 'nodes' / 'test' / 'mocks'
+    weaviate_file = root / 'nodes' / 'src' / 'nodes' / 'store_weaviate' / 'weaviate.py'
+    inserted = False
+    if str(mocks_path) not in sys.path:
+        sys.path.insert(0, str(mocks_path))
+        inserted = True
 
-        try:
-            spec = importlib.util.spec_from_file_location('test_weaviate_store_module', weaviate_file)
-            assert spec is not None
-            assert spec.loader is not None
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module.Store
-        finally:
-            if inserted and sys.path and sys.path[0] == str(mocks_path):
-                sys.path.pop(0)
+    try:
+        spec = importlib.util.spec_from_file_location('test_weaviate_store_module', weaviate_file)
+        assert spec is not None
+        assert spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.Store
+    finally:
+        if inserted and sys.path and sys.path[0] == str(mocks_path):
+            sys.path.pop(0)
 
 
 def _make_store(records: dict[str, dict]) -> tuple[object, object]:

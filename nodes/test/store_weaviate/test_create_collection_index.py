@@ -26,23 +26,6 @@ from pathlib import Path
 
 import pytest
 
-_STUB_MODULE_NAMES = ('numpy',)
-
-
-@contextmanager
-def _scoped_stubs() -> Iterator[None]:
-    """Temporarily install stubs, restoring original modules on exit."""
-    original_modules = {name: sys.modules.get(name) for name in _STUB_MODULE_NAMES}
-    sys.modules['numpy'] = types.ModuleType('numpy')
-    try:
-        yield
-    finally:
-        for name, module in original_modules.items():
-            if module is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = module
-
 
 def _mocks_path() -> Path:
     return Path(__file__).resolve().parents[3] / 'nodes' / 'test' / 'mocks'
@@ -64,7 +47,7 @@ def _mocks_on_path() -> Iterator[None]:
 
 def _load_module():
     """Load the Weaviate store module from source against the mock package."""
-    with _scoped_stubs(), _mocks_on_path():
+    with _mocks_on_path():
         weaviate_file = (
             Path(__file__).resolve().parents[3] / 'nodes' / 'src' / 'nodes' / 'store_weaviate' / 'weaviate.py'
         )
